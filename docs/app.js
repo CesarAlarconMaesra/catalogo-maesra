@@ -1,47 +1,87 @@
+/* ===============================
+VARIABLES GLOBALES Y CONEXIÓN
+=============================== */
 let productos = [];
-let productosFamilias = [];
-let listaPrecioActiva = localStorage.getItem("listaPrecio") || "LP4";
+let productosFamilias = []; 
+let listaPrecioActiva = "LP4"; // Se actualizará desde Supabase
 let carrito = JSON.parse(localStorage.getItem("carrito")) || [];
-let cliente = localStorage.getItem("cliente");
+let cliente = null; 
 let logoBase64 = null;
 
-const URL_BASE_IMAGENES = "https://cesaralarconmaesra.github.io/catalogo-maesra/"; // <-- AJUSTAR
+const URL_BASE_IMAGENES = "https://cesaralarconmaesra.github.io/catalogo-maesra/"; 
 const cacheImagenes = {};
 
-
 /* ===============================
-INICIO
+INICIO Y LOGIN
 =============================== */
+document.addEventListener("DOMContentLoaded", async () => {
+  
+  // 1. Verificar si hay sesión activa
+  const { data: { session } } = await supabase.auth.getSession();
 
-document.addEventListener("DOMContentLoaded", () => {
-
-  if (!cliente) {
-    cliente = prompt("Ingresa el nombre del cliente:");
-    localStorage.setItem("cliente", cliente);
+  if (!session) {
+    // Login temporal con prompt
+    const email = prompt("Ingresa tu correo:");
+    const password = prompt("Ingresa tu contraseña:");
+    
+    if (email && password) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        alert("Error al iniciar sesión: " + error.message);
+        return;
+      }
+    } else {
+      return; // Si cancela, no carga nada
+    }
   }
 
+  // 2. Obtener el perfil (Nombre y Lista asignada)
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: perfil } = await supabase
+    .from('perfiles')
+    .select('nombre_cliente, lista_precio')
+    .eq('id', user.id)
+    .single();
+
+  if (perfil) {
+      cliente = perfil.nombre_cliente;
+      listaPrecioActiva = perfil.lista_precio; 
+  }
+
+  // 3. Iniciar la App
   conectarBotones();
   actualizarIndicadorLista();
   actualizarContadorCarrito();
   calcularTotalCarrito();
-  cargarProductos();
+  await cargarProductos(); // Llama a la función de Supabase
 
- /* ===== BUSCADOR ===== */
+  // Ocultar promociones y top
+  document.querySelectorAll('section').forEach(sec => {
+      if (sec.innerText.includes("Promociones") || sec.innerText.includes("Más vendidos")) {
+          sec.style.display = "none";
+      }
+  });
 
-const buscador = document.getElementById("buscador");
-
-if (buscador) {
-
+  // 4. Eventos de la UI
+  const buscador = document.getElementById("buscador");
+  if (buscador) {
     buscador.addEventListener("input", e => {
+        // 1. Pasamos a minúsculas y quitamos espacios extra
+        const texto = e.target.value.trim().toLowerCase();
+        
+        // 2. Si el buscador está vacío, mostramos todo el catálogo
+        if (texto === "") {
+            mostrarProductos(productos);
+            return;
+        }
 
-        const texto = e.target.value
-            .trim()
-            .toLowerCase();
+        // 3. Separamos la búsqueda en palabras (ej. "bisagra laton" -> ["bisagra", "laton"])
+        const palabras = texto.split(/\s+/);
 
+        // 4. Filtramos los productos
         const filtrados = productos.filter(p => {
-
-            return [
-
+            // Juntamos toda la info del producto en un solo texto largo
+            const infoProducto = [
                 p.codigo,
                 p.producto,
                 p.marca,
@@ -49,106 +89,65 @@ if (buscador) {
                 p.unidad,
                 p.master,
                 p.inner
+            ].join(" ").toLowerCase();
 
-            ].some(valor =>
-
-                (valor ?? "")
-                    .toString()
-                    .toLowerCase()
-                    .includes(texto)
-
-            );
-
+            // Verificamos que TODAS las palabras buscadas estén en la info del producto
+            return palabras.every(palabra => infoProducto.includes(palabra));
         });
 
         mostrarProductos(filtrados);
-
     });
+  }
 
-}
-
-  /* ===== MODAL PASSWORD ===== */
-
+  // Modal Password (Oculto/Inactivo ya que usamos Supabase Auth)
   const formPassword = document.getElementById("formPassword");
-  const modalPassword = document.getElementById("modalPassword");
-  const inputPassword = document.getElementById("inputPassword");
-  const errorPassword = document.getElementById("errorPassword");
-
   if (formPassword) {
     formPassword.addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      if (inputPassword.value === "MaesraJulio2026") {
-
-        listaPrecioActiva = "LP1";
-        localStorage.setItem("listaPrecio", "LP1");
-
-        actualizarIndicadorLista();
-        mostrarProductos(productos);
-
-        modalPassword.classList.add("oculto");
-        inputPassword.value = "";
-        errorPassword.style.display = "none";
-
-      } else {
-        errorPassword.style.display = "block";
-      }
+      e.preventDefault(); // Solo prevenimos el envío para que no recargue
     });
   }
-
-  const btnCancelarPassword = document.getElementById("btnCancelarPassword");
-
-  if (btnCancelarPassword) {
-    btnCancelarPassword.addEventListener("click", function () {
-      modalPassword.classList.add("oculto");
-      inputPassword.value = "";
-      errorPassword.style.display = "none";
-    });
-  }
-
 });
 
 /* ===============================
-BOTONES
+CARGAR PRODUCTOS DESDE SUPABASE
 =============================== */
+async function cargarProductos() {
+  try {
+    console.log("Cargando catálogo desde Supabase...");
+    
+    // Llamamos a la función mágica de la base de datos
+    const { data, error } = await supabase.rpc('obtener_catalogo_cliente');
 
-function conectarBotones() {
+    if (error) throw error;
 
-  const btnCarrito = document.getElementById("btnCarrito");
-  const btnPrecio = document.getElementById("btnPrecio");
+    // Mapeamos los datos al formato de tu app
+    productos = data.map(p => {
+      // Generamos la lista de posibles rutas para la imagen
+      let rutaImagen = "img/sin_imagen.jpg";
+      if (p.codigo) {
+          // El navegador intentará estos formatos en orden
+          rutaImagen = `img/${p.codigo}.png|img/${p.codigo}.jpg|img/${p.codigo}.jpeg|img/${p.codigo}.gif|img/${p.codigo}.svg`;
+      }
 
-  if (btnCarrito) btnCarrito.onclick = abrirCarrito;
-  if (btnPrecio) btnPrecio.onclick = toggleListaPrecio;
+      return {
+        clave: p.clave,
+        codigo: p.codigo,
+        producto: p.producto,
+        familia: p.familia,
+        marca: p.marca,
+        unidad: p.unidad,
+        master: p.master,
+        inner: p.inner,
+        restricciones: p.restricciones,
+        top: p.top,
+        precioPromocion: Number(p.precioPromocion || 0),
+        precioLP1: Number(p.precioLP1 || 0),
+        precioLP4: Number(p.precioLP4 || 0),
+        imagen: rutaImagen // <-- Aquí guardamos la "cadena" de rutas
+      };
+    });
 
-}
-
-/* ===============================
-INDICADOR LISTA
-=============================== */
-
-function actualizarIndicadorLista() {
-  const info = document.getElementById("infoLista");
-  if (info) {
-    info.textContent = "📊 " + listaPrecioActiva;
-  }
-}
-
-/* ===============================
-CARGAR PRODUCTOS
-=============================== */
-
-function cargarProductos() {
-
-  Promise.all([
-    fetch("productos.json").then(r => r.json()),
-    fetch("productos_familias.json").then(r => r.json()),
-    cargarLogo()
-])
-.then(([productosData, familiasData]) => {
-
-    productos = productosData;
-    productosFamilias = familiasData;
-
+    // Ordenar por promociones
     productos.sort((a,b)=>{
         const ap = Number(a.precioPromocion)>0;
         const bp = Number(b.precioPromocion)>0;
@@ -158,18 +157,54 @@ function cargarProductos() {
     mostrarPromociones(productos);
     mostrarTopProductos(productos);
     mostrarProductos(productos);
+     // Nueva función para mostrar las familias
+    mostrarFamilias(productos);
+
+    await cargarLogo();
 
     activarCarruselAutomatico("promoTrack");
     activarCarruselAutomatico("topProductos");
-});
 
+  } catch (error) {
+    console.error("Error cargando productos:", error);
+    alert("Hubo un error al cargar el catálogo. Revisa la consola.");
+  }
 }
+
+/* ===============================
+BOTONES
+=============================== */
+function conectarBotones() {
+  const btnCarrito = document.getElementById("btnCarrito");
+  const btnSalir = document.getElementById("btnSalir"); // <-- NUEVO
+
+  if (btnCarrito) btnCarrito.onclick = abrirCarrito;
+  
+  // Configurar el botón de salir
+  if (btnSalir) {
+      btnSalir.style.display = 'inline-block'; // Lo mostramos
+      btnSalir.onclick = async () => {
+          await supabase.auth.signOut(); // Cerramos sesión en Supabase
+          localStorage.removeItem("carrito"); // Limpiamos el carrito
+          window.location.reload(); // Recargamos la página para que pida login de nuevo
+      };
+  }
+}
+
+/* ===============================
+INDICADOR LISTA
+=============================== */
+function actualizarIndicadorLista() {
+  const info = document.getElementById("infoLista");
+  if (info) {
+    info.textContent = "📊 " + listaPrecioActiva;
+  }
+}
+
 /* ===============================
 PROMOCIONES
 =============================== */
-
 function mostrarPromociones(lista) {
-
   const contenedor = document.getElementById("promoTrack");
   if (!contenedor) return;
 
@@ -181,13 +216,12 @@ function mostrarPromociones(lista) {
   );
 
   promos.forEach(p => {
-
     const card = document.createElement("div");
     card.className = "card card-promo";
 
     card.innerHTML = `
       <div class="badge-promo">🔥 PROMOCIÓN</div>
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-anterior">$${Number(p.precioLP4).toFixed(2)}</div>
@@ -202,9 +236,7 @@ function mostrarPromociones(lista) {
 /* ===============================
 TOP PRODUCTOS
 =============================== */
-
 function mostrarTopProductos(lista) {
-
   const contenedor = document.getElementById("topProductos");
   if (!contenedor) return;
 
@@ -213,12 +245,11 @@ function mostrarTopProductos(lista) {
   const top = lista.filter(p => p.top === true);
 
   top.forEach(p => {
-
     const card = document.createElement("div");
     card.className = "card-top";
 
     card.innerHTML = `
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
     `;
@@ -231,16 +262,13 @@ function mostrarTopProductos(lista) {
 /* ===============================
 CARRUSEL OPTIMIZADO
 =============================== */
-
 function activarCarruselAutomatico(id) {
-
   const contenedor = document.getElementById(id);
   if (!contenedor) return;
 
   let animando = false;
 
   function moverBloque() {
-
     if (animando) return;
     animando = true;
 
@@ -253,10 +281,7 @@ function activarCarruselAutomatico(id) {
 
     const anchoCard = cards[0].offsetWidth;
     const anchoVisible = contenedor.clientWidth;
-
-    // Cuántas tarjetas caben en pantalla
     const tarjetasVisibles = Math.floor(anchoVisible / anchoCard);
-
     const desplazamiento = tarjetasVisibles * anchoCard;
 
     contenedor.scrollBy({
@@ -265,13 +290,10 @@ function activarCarruselAutomatico(id) {
     });
 
     setTimeout(() => {
-
       if (contenedor.scrollLeft + anchoVisible >= contenedor.scrollWidth) {
         contenedor.scrollTo({ left: 0, behavior: "smooth" });
       }
-
       animando = false;
-
     }, 1200);
   }
 
@@ -279,18 +301,90 @@ function activarCarruselAutomatico(id) {
 }
 
 /* ===============================
+FAMILIAS
+=============================== */
+function mostrarFamilias(productos) {
+  const contenedor = document.getElementById("familiasTrack");
+  if (!contenedor) return;
+
+  contenedor.innerHTML = "";
+
+  // Extraemos las familias únicas
+  const familiasUnicas = [];
+  const nombresVistos = new Set();
+
+  productos.forEach(p => {
+      if (p.familia && !nombresVistos.has(p.familia)) {
+          nombresVistos.add(p.familia);
+          familiasUnicas.push(p.familia);
+      }
+  });
+
+  // Creamos el contenedor de los "chips"
+  const chipsContainer = document.createElement("div");
+  chipsContainer.style.display = "flex";
+  chipsContainer.style.overflowX = "auto";
+  chipsContainer.style.gap = "10px";
+  chipsContainer.style.padding = "10px 0";
+  chipsContainer.style.scrollbarWidth = "thin"; // Para que la barra no sea estorbosa
+
+  // Botón para limpiar el filtro (Mostrar todos)
+  const btnTodos = document.createElement("button");
+  btnTodos.textContent = "Todos";
+  btnTodos.style.padding = "8px 16px";
+  btnTodos.style.backgroundColor = "#1f2d3d"; // Color de tu header
+  btnTodos.style.color = "white";
+  btnTodos.style.border = "none";
+  btnTodos.style.borderRadius = "20px";
+  btnTodos.style.cursor = "pointer";
+  btnTodos.style.whiteSpace = "nowrap";
+  
+  btnTodos.onclick = () => {
+      document.getElementById("buscador").value = "";
+      document.getElementById("buscador").dispatchEvent(new Event('input'));
+  };
+  chipsContainer.appendChild(btnTodos);
+
+  // Dibujamos cada familia como un botón
+  familiasUnicas.forEach(fam => {
+    const chip = document.createElement("button");
+    chip.textContent = fam;
+    chip.style.padding = "8px 16px";
+    chip.style.backgroundColor = "#f0f0f0"; // Color gris claro
+    chip.style.color = "#333";
+    chip.style.border = "1px solid #ccc";
+    chip.style.borderRadius = "20px";
+    chip.style.cursor = "pointer";
+    chip.style.whiteSpace = "nowrap";
+    chip.style.fontSize = "14px";
+
+    // Efecto al pasar el mouse (opcional)
+    chip.onmouseover = () => chip.style.backgroundColor = "#e0e0e0";
+    chip.onmouseout = () => chip.style.backgroundColor = "#f0f0f0";
+
+    // Al hacer clic, buscamos esa familia
+    chip.onclick = () => {
+        document.getElementById("buscador").value = fam;
+        document.getElementById("buscador").dispatchEvent(new Event('input'));
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // Subir al inicio al filtrar
+    };
+
+    chipsContainer.appendChild(chip);
+  });
+
+  contenedor.appendChild(chipsContainer);
+}
+
+/* ===============================
 PRODUCTOS
 =============================== */
-
 function mostrarProductos(lista) {
-
   const contenedor = document.getElementById("listaProductos");
   if (!contenedor) return;
 
   contenedor.innerHTML = "";
 
   lista.forEach(p => {
-
     const enPromo =
       Number(p.precioPromocion) > 0 &&
       Number(p.precioPromocion) < Number(p.precioLP4);
@@ -307,7 +401,7 @@ function mostrarProductos(lista) {
 
     card.innerHTML = `
       ${enPromo ? `<div class="badge-promo">🔥 PROMOCIÓN</div>` : ""}
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-normal">$${precio.toFixed(2)}</div>
@@ -316,6 +410,32 @@ function mostrarProductos(lista) {
     card.onclick = () => abrirDetalle(p);
     contenedor.appendChild(card);
   });
+}
+
+/* ===============================
+DETECTOR DE EXTENSIONES DE IMAGEN
+=============================== */
+function obtenerImagenFallback(imagenString) {
+    if (!imagenString.includes('|')) return imagenString;
+    const rutas = imagenString.split('|');
+    return rutas[0]; 
+}
+
+function siguienteImagen(imgElement, imagenString) {
+    if (!imagenString.includes('|')) {
+        imgElement.src = 'img/sin_imagen.jpg';
+        return;
+    }
+    const rutas = imagenString.split('|');
+    rutas.shift();
+    
+    if (rutas.length > 0) {
+        imgElement.src = rutas[0];
+        imgElement.onerror = () => siguienteImagen(imgElement, rutas.join('|'));
+    } else {
+        imgElement.src = 'img/sin_imagen.jpg';
+        imgElement.onerror = null;
+    }
 }
 
 /* ===============================
@@ -525,14 +645,14 @@ WHATSAPP
 =============================== */
 
 function enviarWhatsApp(){
-
   if(carrito.length === 0){
     alert("Carrito vacío");
     return;
   }
 
   let total = 0;
-  let msg = "🛒 Pedido MAESRA %0A%0A";
+  // Usamos el nombre del cliente que iniciaste sesión
+  let msg = `🛒 Pedido MAESRA - Cliente: ${cliente || 'Desconocido'}%0A%0A`;
 
   carrito.forEach(p=>{
     const sub = p.precio * p.cantidad;

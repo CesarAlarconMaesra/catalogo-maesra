@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+<!DOCT  YPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
-<title>Catálogo MAESRA Julio 2026</title>
+<title>Catálogo MAESRA Noviembre 2026</title>
 
 <link rel="stylesheet" href="style.css" />
 <link rel="manifest" href="manifest.json">
@@ -21,8 +21,11 @@
     <div class="header-left">
       <img src="img/MAESRA.jpg" class="logo">
       <div>
-        <h1>Catálogo MAESRA</h1>
-        <h4>Promociones, Productos más vendidos y catálogo digital</h4>
+        <h1>Catálogo MAESRA Diciembre 2026 </h1>
+        <h4>Imágenes ilustrativas, el producto final puede diferir de las imágenes mostradas. 
+          <h4></h4>Los precios están sujetos a cambios sin previo aviso.</h4>
+
+        </h4>
       </div>
     </div>
 
@@ -34,7 +37,7 @@
 
       <button onclick="generarCatalogoCompletoPDF()">Descargar Catálogo Completo</button>
 
-      <button id="btnPrecio">Cambiar Lista</button>
+      <button id="btnSalir" style="display:none;">Salir</button>
 
       <button id="btnCarrito">
         🛒
@@ -53,13 +56,18 @@
 <!-- PROMOCIONES -->
 <section>
   <h3>🔥 Promociones</h3>
-  <div id="promoTrack"></div>
+ <div id="promoTrack"></div>
 </section>
 
 <!-- TOP -->
 <section>
   <h3>⭐ Más vendidos</h3>
   <div id="topProductos"></div>
+</section>
+<!-- FAMILIAS -->
+<section id="seccionFamilias">
+  <h3>🗂️ Familias</h3>
+  <div id="familiasTrack" class="carrusel"></div>
 </section>
 
 <!-- PRODUCTOS -->
@@ -149,9 +157,12 @@
 <script src="pdf/pdfFamilias.js"></script>
 <script src="pdf/pdfGenerador.js"></script>
 
-<!-- App principal -->
+<!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabaseClient.js"></script>
 
-<script src="app.js"></script>
+<!-- Tu app -->
+<script src="app.js?v=2"></script>
 
 <div id="progresoContainer" style="display:none;width:100%;margin-top:10px;">
     
