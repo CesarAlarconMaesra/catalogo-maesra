@@ -123,11 +123,11 @@ async function cargarProductos() {
     // Mapeamos los datos al formato de tu app
     productos = data.map(p => {
       // Generamos la lista de posibles rutas para la imagen
-      let rutaImagen = "img/sin_imagen.jpg";
-      if (p.codigo) {
-          // El navegador intentará estos formatos en orden
-          rutaImagen = `img/${p.codigo}.png|img/${p.codigo}.jpg|img/${p.codigo}.jpeg|img/${p.codigo}.gif|img/${p.codigo}.svg`;
-      }
+      return {
+        // ...
+        // Usamos la imagen exacta que viene de la base de datos, si no hay, la genérica
+        imagen: p.imagen || "img/sin_imagen.jpg" 
+      };
 
       return {
         clave: p.clave,
@@ -221,7 +221,7 @@ function mostrarPromociones(lista) {
 
     card.innerHTML = `
       <div class="badge-promo">🔥 PROMOCIÓN</div>
-      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
+      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-anterior">$${Number(p.precioLP4).toFixed(2)}</div>
@@ -249,7 +249,7 @@ function mostrarTopProductos(lista) {
     card.className = "card-top";
 
     card.innerHTML = `
-      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
+      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
     `;
@@ -401,7 +401,7 @@ function mostrarProductos(lista) {
 
     card.innerHTML = `
       ${enPromo ? `<div class="badge-promo">🔥 PROMOCIÓN</div>` : ""}
-      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
+      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-normal">$${precio.toFixed(2)}</div>
@@ -412,31 +412,6 @@ function mostrarProductos(lista) {
   });
 }
 
-/* ===============================
-DETECTOR DE EXTENSIONES DE IMAGEN
-=============================== */
-function obtenerImagenFallback(imagenString) {
-    if (!imagenString.includes('|')) return imagenString;
-    const rutas = imagenString.split('|');
-    return rutas[0]; 
-}
-
-function siguienteImagen(imgElement, imagenString) {
-    if (!imagenString.includes('|')) {
-        imgElement.src = 'img/sin_imagen.jpg';
-        return;
-    }
-    const rutas = imagenString.split('|');
-    rutas.shift();
-    
-    if (rutas.length > 0) {
-        imgElement.src = rutas[0];
-        imgElement.onerror = () => siguienteImagen(imgElement, rutas.join('|'));
-    } else {
-        imgElement.src = 'img/sin_imagen.jpg';
-        imgElement.onerror = null;
-    }
-}
 
 /* ===============================
 CARRITO
