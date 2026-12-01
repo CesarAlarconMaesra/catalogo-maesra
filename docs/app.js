@@ -115,35 +115,26 @@ async function cargarProductos() {
   try {
     console.log("Cargando catálogo desde Supabase...");
     
-    // Llamamos a la función mágica de la base de datos
     const { data, error } = await supabase.rpc('obtener_catalogo_cliente');
-
     if (error) throw error;
 
-    // Mapeamos los datos al formato de tu app
     productos = data.map(p => {
-      // Generamos la lista de posibles rutas para la imagen
-      return {
-        // ...
-        // Usamos la imagen exacta que viene de la base de datos, si no hay, la genérica
-        imagen: p.imagen || "img/sin_imagen.jpg" 
-      };
-
+      // AQUÍ ESTÁ EL TRUCO: Le decimos que use una u otra, la que exista.
       return {
         clave: p.clave,
-        codigo: p.codigo,
-        producto: p.producto,
-        familia: p.familia,
-        marca: p.marca,
-        unidad: p.unidad,
-        master: p.master,
-        inner: p.inner,
-        restricciones: p.restricciones,
-        top: p.top,
+        codigo: p.codigo || "",
+        producto: p.producto || p.nombre || "Sin nombre", // <-- Arregla el 'undefined' del nombre
+        familia: p.familia || "",
+        marca: p.marca || "",
+        unidad: p.unidad || p.um || "", // <-- Arregla el 'undefined' de la unidad
+        master: p.master || p.piezas_por_caja || "",
+        inner: p.inner || p.codigo_interno || "",
+        restricciones: p.restricciones || "",
+        top: p.top || false,
         precioPromocion: Number(p.precioPromocion || 0),
         precioLP1: Number(p.precioLP1 || 0),
         precioLP4: Number(p.precioLP4 || 0),
-        imagen: rutaImagen // <-- Aquí guardamos la "cadena" de rutas
+        imagen: p.imagen || "img/sin_imagen.jpg" 
       };
     });
 
@@ -157,8 +148,6 @@ async function cargarProductos() {
     mostrarPromociones(productos);
     mostrarTopProductos(productos);
     mostrarProductos(productos);
-     // Nueva función para mostrar las familias
-    mostrarFamilias(productos);
 
     await cargarLogo();
 
