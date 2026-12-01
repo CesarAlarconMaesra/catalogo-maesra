@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
-<title>Catálogo MAESRA Noviembre 2026</title>
+<title>Catálogo MAESRA Diciembre 2026</title>
 
 <link rel="stylesheet" href="style.css" />
 <link rel="manifest" href="manifest.json">
@@ -37,6 +37,7 @@
 
       <button onclick="generarCatalogoCompletoPDF()">Descargar Catálogo Completo</button>
 
+      <button id="btnPerfil" style="display:none;">Mi Perfil</button>
       <button id="btnSalir" style="display:none;">Salir</button>
 
       <button id="btnCarrito">
@@ -64,11 +65,11 @@
   <h3>⭐ Más vendidos</h3>
   <div id="topProductos"></div>
 </section>
-<!-- FAMILIAS -->
-<section id="seccionFamilias">
-  <h3>🗂️ Familias</h3>
-  <div id="familiasTrack" class="carrusel"></div>
-</section>
+<!-- FAMILIAS (Ahora es Sticky) -->
+<<div id="seccionFamilias" style="position: sticky; top: 0; z-index: 9999; background-color: #f4f6f8; padding: 10px 15px; box-shadow: 0 4px 6px -2px rgba(0,0,0,0.1); border-bottom: 1px solid #e0e0e0;">
+  <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #1f2d3d;">🗂️ Filtrar por Categoria</h3>
+  <div id="familiasTrack"></div>
+</div>
 
 <!-- PRODUCTOS -->
 <section>
@@ -99,49 +100,62 @@
 </div>
 
 <!-- MODAL CARRITO -->
-<div id="modalCarrito" class="oculto">
-  <div class="modal-contenido">
+<div id="modalCarrito" class="oculto" style="z-index: 99999; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center;">
+  
+  <!-- Agregamos los estilos directos al contenido del modal -->
+  <div class="modal-contenido" style="background: white; padding: 25px; border-radius: 12px; width: 95%; max-width: 750px; max-height: 90vh; display: flex; flex-direction: column; position: relative;">
+    
+    <!-- La "X" para cerrar, ahora fija en la esquina superior derecha -->
+    <span onclick="cerrarCarrito()" style="cursor:pointer; position: absolute; top: 15px; right: 20px; font-size: 28px; font-weight: bold; color: #333;">&times;</span>
 
-    <span onclick="cerrarCarrito()" style="cursor:pointer; float:right;">&times;</span>
+    <h2 style="margin-top: 0; margin-bottom: 20px; font-size: 24px; color: #1f2d3d;">🛒 Carrito</h2>
 
-    <h2>🛒 Carrito</h2>
+    <!-- Aquí van los productos -->
+    <div id="contenidoCarrito" style="overflow-y: auto; flex: 1; padding-right: 10px; max-height: 55vh;"></div>
 
-    <div id="contenidoCarrito"></div>
+    <!-- Total -->
+    <h3 style="margin-top: 20px; text-align: right; font-size: 22px; border-top: 2px solid #eee; padding-top: 15px; color: #1f2d3d;">
+      Total: $<span id="totalCarrito">0.00</span>
+    </h3>
 
-    <h3>Total: $<span id="totalCarrito">0.00</span></h3>
-
-    <button onclick="vaciarCarrito()">🗑 Vaciar carrito</button>
-    <button onclick="enviarWhatsApp()">📲 Enviar por WhatsApp</button>
+    <!-- Botones de acción -->
+    <div style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
+        <button onclick="cerrarCarrito()" style="background: #e0e0e0; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; flex: 1; font-weight: bold; font-size: 15px; color: #333;">Seguir comprando</button>
+        
+        <button onclick="vaciarCarrito()" style="background: #dc3545; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 15px;">🗑 Vaciar</button>
+        
+        <button onclick="enviarWhatsApp()" style="background: #25D366; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; flex: 1; font-weight: bold; font-size: 15px;">📲 Enviar</button>
+    </div>
 
   </div>
 </div>
 
-<!-- Modal contraseña LP1 -->
-<div id="modalPassword" class="oculto">
-  <div class="modal-contenido">
-    <h3>🔐 Acceso Lista LP1</h3>
-
-    <form id="formPassword">
-
-      <input type="password"
-             id="inputPassword"
-             placeholder="Ingresa contraseña"
-             required />
-
-      <div style="margin-top:10px; display:flex; gap:10px;">
-        <button type="submit">Validar</button>
-        <button type="button" id="btnCancelarPassword">Cancelar</button>
-      </div>
-
-      <p id="errorPassword"
-         style="color:red; margin-top:8px; display:none;">
-         ❌ Contraseña incorrecta
-      </p>
-
+<!-- MODAL LOGIN -->
+<div id="modalLogin" class="oculto" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; justify-content: center; align-items: center;">
+  <div style="background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+    
+    <!-- Logo -->
+    <img src="img/MAESRA.jpg" alt="MAESRA" style="width: 120px; margin-bottom: 20px; border-radius: 8px;">
+    
+    <h2 style="color: #1f2d3d; margin-bottom: 20px; font-size: 22px;">Iniciar Sesión</h2>
+    
+    <form id="formLogin">
+      <input type="email" id="loginEmail" placeholder="Correo electrónico" required
+             style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 14px;">
+      
+      <input type="password" id="loginPassword" placeholder="Contraseña" required
+             style="width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 14px;">
+      
+      <p id="loginError" style="color: red; font-size: 13px; margin-bottom: 15px; display: none;"></p>
+      
+      <button type="submit" id="btnIngresar" 
+              style="width: 100%; padding: 12px; background: #1f2d3d; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; font-weight: bold;">
+        Ingresar
+      </button>
     </form>
-
   </div>
 </div>
+
 <!-- Librerías PDF -->
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

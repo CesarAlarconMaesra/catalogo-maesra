@@ -20,19 +20,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   const { data: { session } } = await supabase.auth.getSession();
 
   if (!session) {
-    // Login temporal con prompt
-    const email = prompt("Ingresa tu correo:");
-    const password = prompt("Ingresa tu contraseña:");
-    
-    if (email && password) {
+    // Mostramos el modal de login
+    document.getElementById("modalLogin").classList.remove("oculto");
+
+    // Escuchamos cuando el usuario envíe el formulario
+    document.getElementById("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
+      const btn = document.getElementById("btnIngresar");
+      const errorP = document.getElementById("loginError");
+
+      btn.textContent = "Cargando...";
+      btn.disabled = true;
+      errorP.style.display = "none";
+
       const { error } = await supabase.auth.signInWithPassword({ email, password });
+
       if (error) {
-        alert("Error al iniciar sesión: " + error.message);
-        return;
+        errorP.textContent = "❌ Correo o contraseña incorrectos.";
+        errorP.style.display = "block";
+        btn.textContent = "Ingresar";
+        btn.disabled = false;
+      } else {
+        // Si es exitoso, recargamos la página para que cargue todo
+        window.location.reload();
       }
-    } else {
-      return; // Si cancela, no carga nada
-    }
+    });
+
+    return; // Detenemos la ejecución aquí hasta que se loguee
   }
 
   // 2. Obtener el perfil (Nombre y Lista asignada)
@@ -115,18 +132,20 @@ async function cargarProductos() {
   try {
     console.log("Cargando catálogo desde Supabase...");
     
+    // Llamamos a la función mágica de la base de datos
     const { data, error } = await supabase.rpc('obtener_catalogo_cliente');
+
     if (error) throw error;
 
+    // Mapeamos los datos al formato de tu app
     productos = data.map(p => {
-      // AQUÍ ESTÁ EL TRUCO: Le decimos que use una u otra, la que exista.
       return {
         clave: p.clave,
         codigo: p.codigo || "",
-        producto: p.producto || p.nombre || "Sin nombre", // <-- Arregla el 'undefined' del nombre
+        producto: p.producto || p.nombre || "Sin nombre",
         familia: p.familia || "",
         marca: p.marca || "",
-        unidad: p.unidad || p.um || "", // <-- Arregla el 'undefined' de la unidad
+        unidad: p.unidad || p.um || "",
         master: p.master || p.piezas_por_caja || "",
         inner: p.inner || p.codigo_interno || "",
         restricciones: p.restricciones || "",
@@ -134,6 +153,7 @@ async function cargarProductos() {
         precioPromocion: Number(p.precioPromocion || 0),
         precioLP1: Number(p.precioLP1 || 0),
         precioLP4: Number(p.precioLP4 || 0),
+        // ESTA ES LA LÍNEA CORRECTA PARA LAS IMÁGENES
         imagen: (p.imagen && p.imagen !== "NULL") ? p.imagen : "img/sin_imagen.jpg"
       };
     });
@@ -145,10 +165,11 @@ async function cargarProductos() {
         return bp-ap;
     });
 
-    //mostrarPromociones(productos);
-    //mostrarTopProductos(productos);
+    mostrarPromociones(productos);
+    mostrarTopProductos(productos);
     mostrarProductos(productos);
-    mostrarFamilias(productos); // <--- ¡ESTA ES LA LÍNEA QUE FALTA!
+     // Nueva función para mostrar las familias
+    mostrarFamilias(productos);
 
     await cargarLogo();
 
@@ -166,17 +187,37 @@ BOTONES
 =============================== */
 function conectarBotones() {
   const btnCarrito = document.getElementById("btnCarrito");
-  const btnSalir = document.getElementById("btnSalir"); // <-- NUEVO
+  const btnSalir = document.getElementById("btnSalir");
+  const btnPerfil = document.getElementById("btnPerfil");
 
   if (btnCarrito) btnCarrito.onclick = abrirCarrito;
   
   // Configurar el botón de salir
   if (btnSalir) {
-      btnSalir.style.display = 'inline-block'; // Lo mostramos
+      btnSalir.style.display = 'inline-block'; // Aseguramos que se muestre
       btnSalir.onclick = async () => {
-          await supabase.auth.signOut(); // Cerramos sesión en Supabase
-          localStorage.removeItem("carrito"); // Limpiamos el carrito
-          window.location.reload(); // Recargamos la página para que pida login de nuevo
+          await supabase.auth.signOut(); 
+          localStorage.removeItem("carrito"); 
+          window.location.reload(); 
+      };
+  }
+
+  // Configurar el botón de Mi Perfil
+  if (btnPerfil) {
+      btnPerfil.style.display = 'inline-block';
+      btnPerfil.onclick = async () => {
+          const nuevaPassword = prompt("Ingresa tu nueva contraseña (mínimo 6 caracteres):");
+          
+          if (nuevaPassword && nuevaPassword.length >= 6) {
+              const { error } = await supabase.auth.updateUser({ password: nuevaPassword });
+              if (error) {
+                  alert("Error al cambiar la contraseña: " + error.message);
+              } else {
+                  alert("✅ ¡Contraseña actualizada con éxito!");
+              }
+          } else if (nuevaPassword !== null) {
+              alert("La contraseña debe tener al menos 6 caracteres.");
+          }
       };
   }
 }
@@ -211,7 +252,7 @@ function mostrarPromociones(lista) {
 
     card.innerHTML = `
       <div class="badge-promo">🔥 PROMOCIÓN</div>
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-anterior">$${Number(p.precioLP4).toFixed(2)}</div>
@@ -239,7 +280,7 @@ function mostrarTopProductos(lista) {
     card.className = "card-top";
 
     card.innerHTML = `
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
     `;
@@ -299,7 +340,6 @@ function mostrarFamilias(productos) {
 
   contenedor.innerHTML = "";
 
-  // Extraemos las familias únicas
   const familiasUnicas = [];
   const nombresVistos = new Set();
 
@@ -309,54 +349,86 @@ function mostrarFamilias(productos) {
           familiasUnicas.push(p.familia);
       }
   });
+  familiasUnicas.sort();
 
-  // Creamos el contenedor de los "chips"
   const chipsContainer = document.createElement("div");
   chipsContainer.style.display = "flex";
-  chipsContainer.style.overflowX = "auto";
-  chipsContainer.style.gap = "10px";
-  chipsContainer.style.padding = "10px 0";
-  chipsContainer.style.scrollbarWidth = "thin"; // Para que la barra no sea estorbosa
+  chipsContainer.style.flexWrap = "wrap"; 
+  chipsContainer.style.gap = "8px";
+  chipsContainer.style.maxHeight = "300px"; 
+  chipsContainer.style.overflowY = "auto"; 
+  chipsContainer.style.paddingRight = "3px"; 
+  chipsContainer.style.scrollbarWidth = "thin"; 
+  chipsContainer.style.scrollbarColor = "#ccc transparent";
 
-  // Botón para limpiar el filtro (Mostrar todos)
+  // Variable para guardar cuál es el chip activo
+  let chipActivo = null;
+
+  // Función auxiliar para resetear los colores
+  const resetearColores = () => {
+      const todosLosBotones = chipsContainer.querySelectorAll("button");
+      todosLosBotones.forEach(btn => {
+          btn.style.backgroundColor = btn.textContent === "Todos" ? "#1f2d3d" : "#ffffff";
+          btn.style.color = btn.textContent === "Todos" ? "white" : "#333";
+      });
+  };
+
+  // Botón "Todos"
   const btnTodos = document.createElement("button");
   btnTodos.textContent = "Todos";
-  btnTodos.style.padding = "8px 16px";
-  btnTodos.style.backgroundColor = "#1f2d3d"; // Color de tu header
+  btnTodos.style.padding = "5px 11px";
+  btnTodos.style.backgroundColor = "#1f2d3d"; // Color activo por defecto
   btnTodos.style.color = "white";
   btnTodos.style.border = "none";
-  btnTodos.style.borderRadius = "20px";
+  btnTodos.style.borderRadius = "15px";
   btnTodos.style.cursor = "pointer";
-  btnTodos.style.whiteSpace = "nowrap";
+  btnTodos.style.fontSize = "11px"; 
   
   btnTodos.onclick = () => {
       document.getElementById("buscador").value = "";
       document.getElementById("buscador").dispatchEvent(new Event('input'));
+      
+      // Reseteamos colores y marcamos "Todos" como activo
+      resetearColores();
+      btnTodos.style.backgroundColor = "#1f2d3d";
+      btnTodos.style.color = "white";
+      chipActivo = btnTodos;
   };
+
+  // Simulamos un clic inicial en "Todos" para que empiece seleccionado
+  setTimeout(() => btnTodos.click(), 100); 
   chipsContainer.appendChild(btnTodos);
 
-  // Dibujamos cada familia como un botón
+  // Dibujamos cada familia
   familiasUnicas.forEach(fam => {
     const chip = document.createElement("button");
     chip.textContent = fam;
-    chip.style.padding = "8px 16px";
-    chip.style.backgroundColor = "#f0f0f0"; // Color gris claro
+    chip.style.padding = "5px 11px";
+    chip.style.backgroundColor = "#ffffff"; 
     chip.style.color = "#333";
     chip.style.border = "1px solid #ccc";
-    chip.style.borderRadius = "20px";
+    chip.style.borderRadius = "15px";
     chip.style.cursor = "pointer";
-    chip.style.whiteSpace = "nowrap";
-    chip.style.fontSize = "14px";
+    chip.style.fontSize = "11px";
+    chip.style.boxShadow = "0 1px 2px rgba(0,0,0,0.1)"; 
+    chip.style.transition = "all 0.2s"; // Para que el cambio de color sea suave
 
-    // Efecto al pasar el mouse (opcional)
-    chip.onmouseover = () => chip.style.backgroundColor = "#e0e0e0";
-    chip.onmouseout = () => chip.style.backgroundColor = "#f0f0f0";
+    // Efecto hover (solo si no está activo)
+    chip.onmouseover = () => { if (chipActivo !== chip) chip.style.backgroundColor = "#f0f0f0"; };
+    chip.onmouseout = () => { if (chipActivo !== chip) chip.style.backgroundColor = "#ffffff"; };
 
-    // Al hacer clic, buscamos esa familia
     chip.onclick = () => {
         document.getElementById("buscador").value = fam;
         document.getElementById("buscador").dispatchEvent(new Event('input'));
-        window.scrollTo({ top: 0, behavior: 'smooth' }); // Subir al inicio al filtrar
+        
+        // Reseteamos todos los colores
+        resetearColores();
+        
+        // Pintamos el chip actual como activo (Azul oscuro o el color de tu marca)
+        chip.style.backgroundColor = "#1f2d3d"; 
+        chip.style.color = "white";
+        chip.style.border = "1px solid #1f2d3d";
+        chipActivo = chip;
     };
 
     chipsContainer.appendChild(chip);
@@ -391,7 +463,7 @@ function mostrarProductos(lista) {
 
     card.innerHTML = `
       ${enPromo ? `<div class="badge-promo">🔥 PROMOCIÓN</div>` : ""}
-      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'">
+      <img src="${obtenerImagenFallback(p.imagen)}" onerror="siguienteImagen(this, '${p.imagen}')">
       <h4>${p.producto}</h4>
       <p>${p.codigo}</p>
       <div class="precio-normal">$${precio.toFixed(2)}</div>
@@ -402,6 +474,31 @@ function mostrarProductos(lista) {
   });
 }
 
+/* ===============================
+DETECTOR DE EXTENSIONES DE IMAGEN
+=============================== */
+function obtenerImagenFallback(imagenString) {
+    if (!imagenString.includes('|')) return imagenString;
+    const rutas = imagenString.split('|');
+    return rutas[0]; 
+}
+
+function siguienteImagen(imgElement, imagenString) {
+    if (!imagenString.includes('|')) {
+        imgElement.src = 'img/sin_imagen.jpg';
+        return;
+    }
+    const rutas = imagenString.split('|');
+    rutas.shift();
+    
+    if (rutas.length > 0) {
+        imgElement.src = rutas[0];
+        imgElement.onerror = () => siguienteImagen(imgElement, rutas.join('|'));
+    } else {
+        imgElement.src = 'img/sin_imagen.jpg';
+        imgElement.onerror = null;
+    }
+}
 
 /* ===============================
 CARRITO
@@ -512,7 +609,6 @@ AGREGAR AL CARRITO
 =============================== */
 
 function agregarAlCarrito(p, precio){
-
   const existe = carrito.find(item => item.codigo === p.codigo);
 
   if(existe){
@@ -522,7 +618,8 @@ function agregarAlCarrito(p, precio){
       producto: p.producto,
       codigo: p.codigo,
       precio: precio,
-      cantidad: 1
+      cantidad: 1,
+      imagen: p.imagen || "img/sin_imagen.jpg" // <-- AGREGAMOS LA IMAGEN AQUÍ
     });
   }
 
@@ -535,7 +632,6 @@ RENDER CARRITO
 =============================== */
 
 function renderizarCarrito(){
-
   const contenedor = document.getElementById("contenidoCarrito");
   if (!contenedor) return;
 
@@ -547,26 +643,37 @@ function renderizarCarrito(){
   }
 
   carrito.forEach((p, index) => {
-
     const subtotal = p.precio * p.cantidad;
 
     const div = document.createElement("div");
     div.className = "item-carrito";
+    // Agregamos estilos para que la imagen y el texto se acomoden
+    div.style.display = "flex";
+    div.style.alignItems = "center";
+    div.style.borderBottom = "1px solid #eee";
+    div.style.padding = "10px 0";
+    div.style.gap = "15px";
 
     div.innerHTML = `
-      <strong>${p.producto}</strong><br>
-      Código: ${p.codigo}<br>
-      Precio unitario: $${p.precio.toFixed(2)}<br><br>
+      <!-- IMAGEN DEL PRODUCTO -->
+      <img src="${p.imagen}" onerror="this.src='img/sin_imagen.jpg'" style="width: 60px; height: 60px; object-fit: contain;">
+      
+      <div style="flex: 1;">
+        <strong style="font-size: 16px;">${p.producto}</strong><br>
+        <span style="font-size: 13px; color: #666;">Código: ${p.codigo}</span><br>
+        <span style="font-size: 14px; color: #1f2d3d; font-weight: bold;">Precio: $${p.precio.toFixed(2)}</span>
+      </div>
 
-      <button class="menos">➖</button>
-      <input type="number" value="${p.cantidad}" min="1">
-      <button class="mas">➕</button>
+      <div style="text-align: center;">
+        <button class="menos" style="padding: 2px 8px; cursor: pointer; font-size: 16px;">➖</button>
+        <input type="number" value="${p.cantidad}" min="1" style="width: 45px; text-align: center; margin: 0 5px; padding: 5px; font-size: 14px;">
+        <button class="mas" style="padding: 2px 8px; cursor: pointer; font-size: 16px;">➕</button>
+      </div>
 
-      <br><br>
-      Subtotal: $${subtotal.toFixed(2)}<br><br>
-
-      <button class="eliminar">🗑 Eliminar</button>
-      <hr>
+      <div style="text-align: right; min-width: 100px;">
+        <strong style="font-size: 16px; color: #1f2d3d;">$${subtotal.toFixed(2)}</strong><br>
+        <button class="eliminar" style="background: none; border: none; color: #dc3545; cursor: pointer; font-size: 13px; margin-top: 5px;">🗑 Eliminar</button>
+      </div>
     `;
 
     div.querySelector(".menos").onclick = () => cambiarCantidad(index, -1);
@@ -578,7 +685,6 @@ function renderizarCarrito(){
     };
 
     contenedor.appendChild(div);
-
   });
 }
 
@@ -616,23 +722,24 @@ function enviarWhatsApp(){
   }
 
   let total = 0;
-  // Usamos el nombre del cliente que iniciaste sesión
-  let msg = `🛒 Pedido MAESRA - Cliente: ${cliente || 'Desconocido'}%0A%0A`;
+  // Usamos el nombre del cliente si está disponible
+  let msg = `🛒 Pedido MAESRA - Cliente: ${cliente || 'Desconocido'}\n\n`;
 
   carrito.forEach(p=>{
     const sub = p.precio * p.cantidad;
     total += sub;
 
-    msg += `📦 ${p.producto}%0A`;
-    msg += `Código: ${p.codigo}%0A`;
-    msg += `Cantidad: ${p.cantidad}%0A`;
-    msg += `Precio unitario: $${p.precio.toFixed(2)}%0A`;
-    msg += `Subtotal: $${sub.toFixed(2)}%0A%0A`;
+    msg += `📦 ${p.producto}\n`;
+    msg += `Código: ${p.codigo}\n`;
+    msg += `Cantidad: ${p.cantidad}\n`;
+    msg += `Precio unitario: $${p.precio.toFixed(2)}\n`;
+    msg += `Subtotal: $${sub.toFixed(2)}\n\n`;
   });
 
   msg += `💰 TOTAL: $${total.toFixed(2)}`;
 
-  window.open(`https://wa.me/5216561500410?text=${msg}`);
+  // La magia está aquí: encodeURIComponent
+  window.open(`https://wa.me/5216561500410?text=${encodeURIComponent(msg)}`);
 }
 
 // ===============================
