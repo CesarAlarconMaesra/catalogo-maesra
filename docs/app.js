@@ -134,7 +134,7 @@ async function cargarProductos() {
         precioPromocion: Number(p.precioPromocion || 0),
         precioLP1: Number(p.precioLP1 || 0),
         precioLP4: Number(p.precioLP4 || 0),
-        imagen: p.imagen || "img/sin_imagen.jpg" 
+        imagen: (p.imagen && p.imagen !== "NULL") ? p.imagen : "img/sin_imagen.jpg"
       };
     });
 
@@ -145,9 +145,10 @@ async function cargarProductos() {
         return bp-ap;
     });
 
-    mostrarPromociones(productos);
-    mostrarTopProductos(productos);
+    //mostrarPromociones(productos);
+    //mostrarTopProductos(productos);
     mostrarProductos(productos);
+    mostrarFamilias(productos); // <--- ¡ESTA ES LA LÍNEA QUE FALTA!
 
     await cargarLogo();
 
