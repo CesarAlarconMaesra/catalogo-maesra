@@ -65,10 +65,18 @@
   <h3>⭐ Más vendidos</h3>
   <div id="topProductos"></div>
 </section>
-<!-- FAMILIAS (Ahora es Sticky) -->
-<<div id="seccionFamilias" style="position: sticky; top: 0; z-index: 9999; background-color: #f4f6f8; padding: 10px 15px; box-shadow: 0 4px 6px -2px rgba(0,0,0,0.1); border-bottom: 1px solid #e0e0e0;">
-  <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #1f2d3d;">🗂️ Filtrar por Categoria</h3>
+<!-- FAMILIAS (Sticky) -->
+<div id="seccionFamilias" style="position: sticky; top: 0; z-index: 9999; background-color: #f4f6f8; padding: 10px 15px; box-shadow: 0 4px 6px -2px rgba(0,0,0,0.1); border-bottom: 1px solid #e0e0e0;">
+  
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+    <h3 style="margin: 0; font-size: 14px; color: #1f2d3d;">🗂️ Filtrar por Categoría</h3>
+    <!-- BOTÓN DE PIN -->
+    <button id="btnToggleFamilias" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 0 5px;" title="Mostrar/Ocultar familias">📌</button>
+  </div>
+  
+  <!-- CONTENEDOR QUE SE VA A OCULTAR -->
   <div id="familiasTrack"></div>
+  
 </div>
 
 <!-- PRODUCTOS -->

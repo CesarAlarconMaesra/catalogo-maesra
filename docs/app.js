@@ -189,6 +189,7 @@ function conectarBotones() {
   const btnCarrito = document.getElementById("btnCarrito");
   const btnSalir = document.getElementById("btnSalir");
   const btnPerfil = document.getElementById("btnPerfil");
+  const btnToggleFamilias = document.getElementById("btnToggleFamilias"); // <-- NUEVO
 
   if (btnCarrito) btnCarrito.onclick = abrirCarrito;
   
@@ -217,6 +218,19 @@ function conectarBotones() {
               }
           } else if (nuevaPassword !== null) {
               alert("La contraseña debe tener al menos 6 caracteres.");
+          }
+      };
+  }
+// Lógica para ocultar/mostrar familias
+  if (btnToggleFamilias) {
+      const track = document.getElementById("familiasTrack");
+      btnToggleFamilias.onclick = () => {
+          if (track.style.display === "none") {
+              track.style.display = "block"; // Lo muestra
+              btnToggleFamilias.textContent = "📌"; // Pin normal
+          } else {
+              track.style.display = "none"; // Lo oculta
+              btnToggleFamilias.textContent = "📍"; // Pin "caído" (opcional, cambia el emoji)
           }
       };
   }
