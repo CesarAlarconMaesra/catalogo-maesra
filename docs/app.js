@@ -123,6 +123,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.preventDefault(); // Solo prevenimos el envío para que no recargue
     });
   }
+
+  // Botón para cerrar el modal de compras
+  const btnCerrarCompras = document.getElementById("cerrarCompras");
+  if (btnCerrarCompras) {
+      btnCerrarCompras.onclick = () => {
+          document.getElementById("modalCompras").classList.add("oculto");
+      };
+  }
 });
 
 /* ===============================
@@ -189,7 +197,8 @@ function conectarBotones() {
   const btnCarrito = document.getElementById("btnCarrito");
   const btnSalir = document.getElementById("btnSalir");
   const btnPerfil = document.getElementById("btnPerfil");
-  const btnToggleFamilias = document.getElementById("btnToggleFamilias"); // <-- NUEVO
+  const btnToggleFamilias = document.getElementById("btnToggleFamilias");
+  const btnMisCompras = document.getElementById("btnMisCompras"); // <-- NUEVO
 
   if (btnCarrito) btnCarrito.onclick = abrirCarrito;
   
@@ -221,7 +230,14 @@ function conectarBotones() {
           }
       };
   }
-// Lógica para ocultar/mostrar familias
+
+  // Configurar el botón de Mis Compras (NUEVO)
+  if (btnMisCompras) {
+      btnMisCompras.style.display = 'inline-block';
+      btnMisCompras.onclick = abrirMisCompras;
+  }
+
+  // Lógica para ocultar/mostrar familias
   if (btnToggleFamilias) {
       const track = document.getElementById("familiasTrack");
       btnToggleFamilias.onclick = () => {
@@ -449,6 +465,111 @@ function mostrarFamilias(productos) {
   });
 
   contenedor.appendChild(chipsContainer);
+}
+
+/* ===============================
+MIS COMPRAS (HISTORIAL)
+=============================== */
+async function abrirMisCompras() {
+    console.log("Abriendo modal de compras...");
+    
+    const modal = document.getElementById("modalCompras");
+    if (modal) {
+        modal.classList.remove("oculto");
+        modal.style.display = "flex"; 
+    } else {
+        console.error("No se encontró el elemento #modalCompras en el HTML");
+        return;
+    }
+
+    const contenedor = document.getElementById("contenidoCompras");
+    contenedor.innerHTML = "<p>Consultando historial...</p>";
+
+    const { data: ventasData, error } = await supabase
+        .from('ventas')
+        .select('factura, fecha, sucursal')
+        .order('fecha', { ascending: false });
+
+    if (error) {
+        contenedor.innerHTML = "<p>Error al cargar las compras.</p>";
+        console.error("Error de Supabase:", error);
+        return;
+    }
+
+    if (!ventasData || ventasData.length === 0) {
+        contenedor.innerHTML = "<p>No tienes compras registradas aún.</p>";
+        return;
+    }
+
+    // Agrupamos para obtener las últimas 5 facturas únicas
+    const facturasUnicas = [];
+    const vistas = new Set();
+    
+    for (let f of ventasData) {
+        if (!vistas.has(f.factura)) {
+            vistas.add(f.factura);
+            facturasUnicas.push(f);
+        }
+        if (facturasUnicas.length === 5) break;
+    }
+
+    let html = "";
+    for (let fact of facturasUnicas) {
+        const { data: productosData, error: prodError } = await supabase
+            .from('ventas')
+            .select('*')
+            .eq('factura', fact.factura);
+
+        if (prodError) {
+            console.error("Error al traer productos de la factura:", fact.factura, prodError);
+            continue;
+        }
+
+        // AQUÍ ESTÁ EL AJUSTE DE LA ZONA HORARIA
+        // Formateo manual cortando el texto de Supabase (evita desfases de zona horaria)
+        let fechaFormateada = "Fecha desconocida";
+        if (fact.fecha) {
+            // Supabase devuelve algo como "2026-12-03T09:14:07+00:00"
+            const fechaPartes = fact.fecha.split('T'); // ["2026-12-03", "09:14:07+00:00"]
+            if (fechaPartes.length === 2) {
+                const soloFecha = fechaPartes[0]; // "2026-12-03"
+                const horaCompleta = fechaPartes[1]; // "09:14:07+00:00"
+                
+                // Extraemos solo la hora y los minutos (los primeros 5 caracteres)
+                const horaMinutos = horaCompleta.substring(0, 5); // "09:14"
+                
+                // Convertimos el formato de fecha de YYYY-MM-DD a DD/MM/YYYY
+                const [year, month, day] = soloFecha.split('-');
+                fechaFormateada = `${day}/${month}/${year} ${horaMinutos}`;
+            }
+        }
+
+        html += `<div style="background: #f9f9f9; padding: 15px; margin-bottom: 15px; border-radius: 8px; border-left: 5px solid #1f2d3d; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">`;
+        html += `<h4 style="margin: 0 0 5px 0; color: #1f2d3d;">Factura/Remisión: ${fact.factura}</h4>`;
+        html += `<p style="margin: 0 0 10px 0; font-size: 13px; color: #666;">📅 ${fechaFormateada} | 🏢 Sucursal: ${fact.sucursal}</p>`;
+        
+        html += `<table style="width: 100%; border-collapse: collapse; font-size: 13px; background: white;">
+            <thead>
+                <tr style="background: #eee; text-align: left;">
+                    <th style="padding: 8px; border-bottom: 2px solid #ddd;">Código</th>
+                    <th style="padding: 8px; border-bottom: 2px solid #ddd;">Producto</th>
+                    <th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: right;">Cant.</th>
+                </tr>
+            </thead>
+            <tbody>`;
+            
+        productosData.forEach(p => {
+            html += `<tr style="border-bottom: 1px solid #eee;">
+                <td style="padding: 8px;">${p.codigo_producto}</td>
+                <td style="padding: 8px;">${p.nombre_producto}</td>
+                <td style="padding: 8px; text-align: right; font-weight: bold;">${p.cantidad}</td>
+            </tr>`;
+        });
+        
+        html += `</tbody></table></div>`;
+    }
+
+    contenedor.innerHTML = html;
 }
 
 /* ===============================

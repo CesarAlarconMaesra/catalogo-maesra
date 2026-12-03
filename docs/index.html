@@ -35,7 +35,7 @@
 
       <span id="infoLista" class="lista-indicador"></span>
 
-      <button onclick="generarCatalogoCompletoPDF()">Descargar Catálogo Completo</button>
+      <button id="btnMisCompras">🛒 Mis Compras</button>
 
       <button id="btnPerfil" style="display:none;">Mi Perfil</button>
       <button id="btnSalir" style="display:none;">Salir</button>
@@ -161,6 +161,17 @@
         Ingresar
       </button>
     </form>
+  </div>
+</div>
+
+<!-- MODAL MIS COMPRAS -->
+<div id="modalCompras" class="oculto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+  <div class="modal-contenido" style="background: white; padding: 20px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 90vh; overflow-y: auto; position: relative;">
+    <span id="cerrarCompras" style="cursor:pointer; position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold;">&times;</span>
+    <h2 style="margin-top: 0;">📄 Mis Últimas Compras</h2>
+    <div id="contenidoCompras" style="margin-top: 20px;">
+      <p>Cargando compras...</p>
+    </div>
   </div>
 </div>
 
