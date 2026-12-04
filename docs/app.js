@@ -198,7 +198,23 @@ function conectarBotones() {
   const btnSalir = document.getElementById("btnSalir");
   const btnPerfil = document.getElementById("btnPerfil");
   const btnToggleFamilias = document.getElementById("btnToggleFamilias");
-  const btnMisCompras = document.getElementById("btnMisCompras"); // <-- NUEVO
+  const btnMisCompras = document.getElementById("btnMisCompras");
+  
+  // NUEVO: Pintar el nombre del cliente
+  const spanCliente = document.getElementById("nombreClienteUI");
+  const textoCliente = document.getElementById("textoNombreCliente");
+  
+  if (spanCliente && textoCliente && cliente) {
+      // Si el nombre es muy largo, lo cortamos a 20 caracteres para que no rompa el diseño
+      const nombreCorto = cliente.length > 33 ? cliente.substring(0, 33) + "..." : cliente;
+      
+      // Pintamos solo el texto
+      textoCliente.textContent = nombreCorto;
+      
+      // Mostramos el contenedor con flexbox para que el ícono y el texto se alineen
+      spanCliente.style.display = "flex"; 
+      spanCliente.title = cliente; // Al pasar el mouse, muestra el nombre completo
+  }
 
   if (btnCarrito) btnCarrito.onclick = abrirCarrito;
   
