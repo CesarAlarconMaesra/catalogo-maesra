@@ -602,12 +602,13 @@ function mostrarProductos(lista) {
       Number(p.precioPromocion) > 0 &&
       Number(p.precioPromocion) < Number(p.precioLP4);
 
-    let precio =
-      listaPrecioActiva === "LP1"
-        ? Number(p.precioLP1)
-        : enPromo
-          ? Number(p.precioPromocion)
-          : Number(p.precioLP4);
+    // Si la lista es "Lista 1", usa el precio real. Si es otra, usa el precio que viene de la base de datos.
+    let precio = listaPrecioActiva === "Lista 1" ? Number(p.precioLP1) : Number(p.precioLP4);
+    
+    // Si hay promoción, la aplicamos (solo si no es admin/vendedor, opcional)
+    if (enPromo && listaPrecioActiva !== "Lista 1") {
+        precio = Number(p.precioPromocion);
+    }
 
     const card = document.createElement("div");
     card.className = "card";
@@ -735,12 +736,13 @@ function abrirDetalle(p){
     Number(p.precioPromocion) > 0 &&
     Number(p.precioPromocion) < Number(p.precioLP4);
 
-  let precio =
-    listaPrecioActiva === "LP1"
-      ? Number(p.precioLP1)
-      : enPromo
-        ? Number(p.precioPromocion)
-        : Number(p.precioLP4);
+  // Si la lista es "Lista 1", usa el precio real. Si es otra, usa el precio que viene de la base de datos.
+    let precio = listaPrecioActiva === "Lista 1" ? Number(p.precioLP1) : Number(p.precioLP4);
+    
+    // Si hay promoción, la aplicamos (solo si no es admin/vendedor, opcional)
+    if (enPromo && listaPrecioActiva !== "Lista 1") {
+        precio = Number(p.precioPromocion);
+    }
 
   document.getElementById("dPrecio").textContent =
     "Precio: $" + precio.toFixed(2);
